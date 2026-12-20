@@ -218,7 +218,7 @@
 
   // Icon physics particles
   let items = [];
-  let ballPhys = { x: W * 0.5, y: H * 0.5, vx: 0, vy: 0, rot: 0, squash: 1, z: 0, s: 1 };
+  let ballPhys = { x: W * 0.5, y: H * 0.5, vx: 0, vy: 0, rot: 0, squash: 1, z: 0, s: 1, vis: 1 };
 
   // Beat engine
   const beatEngine = new BeatEngine();
@@ -491,9 +491,9 @@
 
     // Compute target positions
     const usableH = H - 56;
-    const dancerScale = Math.min(W * 0.36, usableH * 0.38);
+    const dancerScale = Math.min(W * 0.35, usableH * 0.35);
     const centerX = W * 0.5;
-    const centerY = usableH * 0.52;
+    const centerY = usableH * 0.56;
 
     let headInfo = null;
     if (state.running) {
@@ -526,6 +526,7 @@
       ballPhys.s = pose.ball.s;
       ballPhys.rot = pose.ball.spin;
       ballPhys.squash = pose.ball.squash;
+      ballPhys.vis = pose.ball.vis !== undefined ? pose.ball.vis : 1;
     } else {
       for (let i = 0; i < items.length; i++) {
         items[i].tx = items[i].homeX;
@@ -543,8 +544,8 @@
     }
 
     // Spring physics update for icons
-    const springK = state.running ? 165 : 95;
-    const damping = state.running ? 16 : 13;
+    const springK = state.running ? 260 : 95;
+    const damping = state.running ? 21 : 13;
     for (let i = 0; i < items.length; i++) {
       const it = items[i];
       const ax = (it.tx - it.x) * springK;
@@ -619,8 +620,8 @@
       );
     }
 
-    // Draw Basketball Icon when running
-    if (state.running) {
+    // Draw Basketball Icon when running & visible
+    if (state.running && ballPhys.vis > 0.04) {
       let bSprite = ballSprites[state.ballStyle] || ballSprites.wechat;
       if (
         (state.ballStyle === 'photo' || state.photoRole === 'ball-only' || state.photoRole === 'head-ball') &&
@@ -631,6 +632,7 @@
 
       const bSize = baseIconSize * 1.28 * ballPhys.s * (1 + pulse * 0.1);
       ctx.save();
+      ctx.globalAlpha = Math.max(0, Math.min(1, ballPhys.vis));
       ctx.translate(ballPhys.x, ballPhys.y);
       ctx.scale(ballPhys.squash, 1 / ballPhys.squash);
       ctx.rotate(ballPhys.rot);
