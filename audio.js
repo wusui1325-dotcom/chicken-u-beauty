@@ -6,7 +6,7 @@ const TRACK_URLS = {
   yareyare: 'yareyare.mp3?v=20261221v13',
   friday16: 'friday16.mp3?v=20261221v13',
   pengyou: 'pengyou.mp3?v=20261221v13',
-  dechi: 'dechi.mp3?v=20261221v13',
+  dechi: 'dechi.mp3?v=20261221v14',
 };
 const DEFAULT_TRACK_URL = TRACK_URLS.cxk;
 
