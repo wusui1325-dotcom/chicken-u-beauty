@@ -1,8 +1,10 @@
 // audio.js — Built-in 雞你太美 (jinitaimei.mp3) synced track + Custom Audio + Mic Beat Sync + Fallback Synth
 
 const TRACK_URLS = {
-  cxk: 'jinitaimei.mp3?v=20261221v4',
-  kemusan: 'kemusan.mp3?v=20261221v4',
+  cxk: 'jinitaimei.mp3?v=20261221v5',
+  kemusan: 'kemusan.mp3?v=20261221v5',
+  yareyare: 'yareyare.mp3?v=20261221v5',
+  friday16: 'friday16.mp3?v=20261221v5',
 };
 const DEFAULT_TRACK_URL = TRACK_URLS.cxk;
 
@@ -62,7 +64,17 @@ class BeatEngine {
 
     try {
       const src = this.ctx.createMediaElementSource(this.audioEl);
-      src.connect(this.analyser);
+      const boost = this.ctx.createGain();
+      boost.gain.value = 1.35;
+      const limiter = this.ctx.createDynamicsCompressor();
+      limiter.threshold.value = -2;
+      limiter.knee.value = 6;
+      limiter.ratio.value = 12;
+      limiter.attack.value = 0.003;
+      limiter.release.value = 0.15;
+      src.connect(boost);
+      boost.connect(limiter);
+      limiter.connect(this.analyser);
       this.analyser.connect(this.ctx.destination);
       this.fileSource = src;
     } catch {
@@ -115,7 +127,9 @@ class BeatEngine {
   }
 
   setTrackForMode(danceMode) {
-    const nextKey = danceMode === 'kemusan' ? 'kemusan' : 'cxk';
+    const nextKey = (danceMode === 'kemusan' || danceMode === 'yareyare' || danceMode === 'friday16')
+      ? danceMode
+      : 'cxk';
     if (nextKey === this.currentTrackKey) return;
     this.currentTrackKey = nextKey;
     if (this.mode !== 'default-track') return;

@@ -22,6 +22,8 @@
       modeBasketball: '打籃球 (雞你太美)',
       modeTieShanKao: '鐵山靠',
       modeKemusan: '科目三',
+      modeYareYare: '晚安大小姐',
+      modeFriday16: '星期五晚上 (16蹲)',
       modeDisco: '自由蹦迪',
       autoSwitch: '自動切換',
       ballLabel: '籃球',
@@ -64,6 +66,8 @@
       modeBasketball: '打篮球 (鸡你太美)',
       modeTieShanKao: '铁山靠',
       modeKemusan: '科目三',
+      modeYareYare: '晚安大小姐',
+      modeFriday16: '星期五晚上 (16蹲)',
       modeDisco: '自由蹦迪',
       autoSwitch: '自动切换',
       ballLabel: '篮球',
@@ -106,6 +110,8 @@
       modeBasketball: 'Basketball (CXK)',
       modeTieShanKao: 'Tie Shan Kao',
       modeKemusan: 'Kemusan',
+      modeYareYare: 'Good Night Ojosama',
+      modeFriday16: 'Friday Night (16 Squats)',
       modeDisco: 'Disco Bounce',
       autoSwitch: 'Auto Switch',
       ballLabel: 'Ball',
@@ -130,7 +136,7 @@
     },
   };
 
-  const MODES = ['basketball', 'tieshankao', 'kemusan', 'disco'];
+  const MODES = ['basketball', 'tieshankao', 'kemusan', 'yareyare', 'friday16', 'disco'];
 
   // DOM refs
   const canvas = document.getElementById('stage');
@@ -466,7 +472,13 @@
       const dict = I18N[state.lang];
       const st = state.running ? (state.paused ? dict.statusPaused : dict.statusDancing) : dict.statusReady;
       const bpmDisp = Math.round(107 * state.speed);
-      const tag = state.mode === 'basketball' ? '原版動捕' : (state.mode === 'kemusan' ? '科目三動捕' : `${bpmDisp} BPM`);
+      const tagMap = {
+        basketball: '原版動捕',
+        kemusan: '科目三動捕',
+        yareyare: '晚安大小姐動捕',
+        friday16: '16蹲動捕',
+      };
+      const tag = tagMap[state.mode] || `${bpmDisp} BPM`;
       statusLine.textContent = `${st} · ${state.count} 圖標 · ${tag} · ${state.fps} fps`;
     }
 
@@ -477,7 +489,7 @@
       state.beat += dt * bps;
       // Lock motion capture directly to the default audio track for zero drift
       const audioTime = beatEngine.mode === 'default-track' ? beatEngine.getPlaybackTime() : null;
-      if (audioTime !== null && (state.mode === 'basketball' || state.mode === 'kemusan')) {
+      if (audioTime !== null && (state.mode === 'basketball' || state.mode === 'kemusan' || state.mode === 'yareyare' || state.mode === 'friday16')) {
         state.mocapTime = audioTime;
       } else {
         state.mocapTime += dt * state.speed;

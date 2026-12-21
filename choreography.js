@@ -71,7 +71,7 @@
     };
   }
 
-  // Secondary modes: 鐵山靠 (real mocap slice!), 科目三, 自由蹦迪
+  // Secondary modes: 鐵山靠, 科目三, 晚安大小姐, 星期五晚上(16蹲), 自由蹦迪
   function sampleOtherPose(mode, beat, amp, beatPulse, mocapTimeSec) {
     const A = amp;
     const pulse = beatPulse * 0.05 * A;
@@ -87,7 +87,7 @@
       }
     }
     if (mode === 'kemusan') {
-      const realKm3 = sampleRealMocap(mocapTimeSec, amp, beatPulse, window.KM3_REAL_MOCAP);
+      const realKm3 = sampleRealMocap(mocapTimeSec, amp * 1.18, beatPulse, window.KM3_REAL_MOCAP);
       if (realKm3) {
         realKm3.ball.vis = 0;
         return realKm3;
@@ -118,6 +118,20 @@
           squash: 1,
         },
       };
+    }
+    if (mode === 'yareyare') {
+      const realYare = sampleRealMocap(mocapTimeSec, amp * 1.08, beatPulse, window.YARE_REAL_MOCAP);
+      if (realYare) {
+        realYare.ball.vis = 0;
+        return realYare;
+      }
+    }
+    if (mode === 'friday16') {
+      const realFri = sampleRealMocap(mocapTimeSec, amp * 1.08, beatPulse, window.FRI_REAL_MOCAP);
+      if (realFri) {
+        realFri.ball.vis = 0;
+        return realFri;
+      }
     }
     // Disco / Party Bounce
     const bounce = Math.abs(Math.sin(beat * Math.PI)) * 0.16 * A + pulse;
