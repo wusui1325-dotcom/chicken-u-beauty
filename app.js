@@ -206,11 +206,26 @@
     fps: 60,
   };
 
-  // Pre-rendered default sprites & ball sprites
-  const defaultSprites = IconEngine.DEFAULT_ICON_DEFS.map((d) => ({
-    name: d.name,
-    canvas: IconEngine.createIconCanvas(d, 96),
-  }));
+  // Pre-rendered shuffled real well-known app logos & ball sprites
+  function shuffleArray(arr) {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = a[i];
+      a[i] = a[j];
+      a[j] = tmp;
+    }
+    return a;
+  }
+  const defaultSprites = (window.REAL_APP_LOGOS && window.REAL_APP_LOGOS.length > 0 && IconEngine.createRealLogoCanvas)
+    ? shuffleArray(window.REAL_APP_LOGOS).map((logo) => ({
+        name: logo.name,
+        canvas: IconEngine.createRealLogoCanvas(logo, 96),
+      }))
+    : IconEngine.DEFAULT_ICON_DEFS.map((d) => ({
+        name: d.name,
+        canvas: IconEngine.createIconCanvas(d, 96),
+      }));
   const ballSprites = {
     wechat: IconEngine.createBasketballCanvas('wechat', 112),
     basketball: IconEngine.createBasketballCanvas('basketball', 112),

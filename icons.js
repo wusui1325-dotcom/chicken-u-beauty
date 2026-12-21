@@ -216,6 +216,51 @@ function createIconCanvas(def, size = 96) {
   return c;
 }
 
+
+function createRealLogoCanvas(logo, size = 96) {
+  const c = document.createElement('canvas');
+  c.width = size;
+  c.height = size;
+  const ctx = c.getContext('2d');
+  const pad = size * 0.08;
+  const w = size - pad * 2;
+  const h = size - pad * 2;
+
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,0.32)';
+  ctx.shadowBlur = size * 0.09;
+  ctx.shadowOffsetY = size * 0.04;
+
+  // Rounded squircle app icon background in real brand color
+  ctx.fillStyle = logo.bg || '#1e293b';
+  drawRoundedRect(ctx, pad, pad, w, h, size * 0.22);
+  ctx.fill();
+
+  // Subtle top sheen
+  ctx.shadowColor = 'transparent';
+  const sheen = ctx.createLinearGradient(0, pad, 0, pad + h);
+  sheen.addColorStop(0, 'rgba(255,255,255,0.22)');
+  sheen.addColorStop(0.45, 'rgba(255,255,255,0.03)');
+  sheen.addColorStop(1, 'rgba(0,0,0,0.16)');
+  ctx.fillStyle = sheen;
+  drawRoundedRect(ctx, pad, pad, w, h, size * 0.22);
+  ctx.fill();
+
+  // Crisp real official SVG path centered (Simple Icons use 24x24 viewBox)
+  if (logo.d && typeof Path2D !== 'undefined') {
+    const iconScale = (w * 0.58) / 24;
+    const offset = pad + w * 0.21;
+    ctx.save();
+    ctx.translate(offset, offset);
+    ctx.scale(iconScale, iconScale);
+    ctx.fillStyle = logo.fg || '#FFFFFF';
+    ctx.fill(new Path2D(logo.d));
+    ctx.restore();
+  }
+  ctx.restore();
+  return c;
+}
+
 function createBasketballCanvas(style = 'basketball', size = 112) {
   const c = document.createElement('canvas');
   c.width = size;
@@ -224,6 +269,8 @@ function createBasketballCanvas(style = 'basketball', size = 112) {
   const cx = size / 2, cy = size / 2, r = size * 0.42;
 
   if (style === 'wechat') {
+    const wx = (window.REAL_APP_LOGOS || []).find((l) => l.slug === 'wechat');
+    if (wx) return createRealLogoCanvas(wx, size);
     return createIconCanvas({ type: 'wechat', c1: '#22c55e', c2: '#16a34a' }, size);
   }
 
@@ -450,6 +497,7 @@ window.IconEngine = {
   DEFAULT_ICON_DEFS,
   FUNNY_PHOTO_LABELS,
   createIconCanvas,
+  createRealLogoCanvas,
   createBasketballCanvas,
   createPhotoIconSprite,
   createPhotoMosaicTiles,
