@@ -1,25 +1,29 @@
-// audio.js — Built-in 120 BPM Procedural Hip-Hop Beat + Custom Audio + Mic Beat Sync
+// audio.js — Built-in 雞你太美 (jinitaimei.mp3) synced track + Custom Audio + Mic Beat Sync + Fallback Synth
+
+const DEFAULT_TRACK_URL = 'jinitaimei.mp3?v=20261221v3';
 
 class BeatEngine {
   constructor() {
     this.ctx = null;
     this.isPlaying = false;
-    this.bpm = 120;
+    this.bpm = 107; // Original song tempo
     this.speedMultiplier = 1.0;
     this.enabled = true;
 
-    // Built-in synth scheduler
+    // Built-in synth fallback scheduler
     this.stepIndex = 0;
     this.nextNoteTime = 0;
     this.timerId = null;
 
-    // External audio or mic
-    this.mode = 'synth'; // 'synth' | 'file' | 'mic'
+    // Audio mode: 'default-track' | 'file' | 'mic' | 'synth'
+    this.mode = 'default-track';
     this.audioEl = null;
     this.analyser = null;
     this.freqData = null;
     this.micStream = null;
     this.fileSource = null;
+    this.defaultTrackLoaded = false;
+    this.customFileUrl = null;
 
     // Real-time beat pulse (0..1)
     this.pulse = 0;
@@ -34,6 +38,41 @@ class BeatEngine {
     if (this.ctx.state === 'suspended') {
       this.ctx.resume();
     }
+  }
+
+  initDefaultTrack() {
+    if (this.defaultTrackLoaded) return;
+    this.defaultTrackLoaded = true;
+    this.ensureContext();
+
+    this.audioEl = new Audio(DEFAULT_TRACK_URL);
+    this.audioEl.preload = 'auto';
+    this.audioEl.loop = true;
+    this.audioEl.crossOrigin = 'anonymous';
+    this.audioEl.playbackRate = Math.max(0.5, Math.min(2.0, this.speedMultiplier));
+
+    this.analyser = this.ctx.createAnalyser();
+    this.analyser.fftSize = 256;
+    this.freqData = new Uint8Array(this.analyser.frequencyBinCount);
+
+    try {
+      const src = this.ctx.createMediaElementSource(this.audioEl);
+      src.connect(this.analyser);
+      this.analyser.connect(this.ctx.destination);
+      this.fileSource = src;
+    } catch {
+      // Fallback safely if media source already connected
+    }
+
+    this.audioEl.addEventListener('error', () => {
+      // If MP3 fails to load for any reason, fall back to built-in 107 BPM synth
+      if (this.mode === 'default-track') {
+        this.mode = 'synth';
+        if (this.isPlaying && this.enabled) {
+          this.startSynth();
+        }
+      }
+    });
   }
 
   setSpeed(mult) {
@@ -52,11 +91,36 @@ class BeatEngine {
     }
   }
 
+  getPlaybackTime() {
+    if (
+      (this.mode === 'default-track' || this.mode === 'file') &&
+      this.audioEl &&
+      !this.audioEl.paused &&
+      !isNaN(this.audioEl.currentTime)
+    ) {
+      return this.audioEl.currentTime;
+    }
+    return null;
+  }
+
+  resetDefaultTrack() {
+    if (this.mode === 'default-track' && this.audioEl) {
+      this.audioEl.currentTime = 0;
+    }
+  }
+
   start() {
     this.isPlaying = true;
     if (!this.enabled) return;
     this.ensureContext();
 
+    if (this.mode === 'default-track') {
+      this.initDefaultTrack();
+      this.audioEl.play().catch(() => {
+        // Retry once unlocked or fallback to synth
+      });
+      return;
+    }
     if (this.mode === 'file' && this.audioEl) {
       this.audioEl.play().catch(() => {});
       return;
@@ -65,7 +129,10 @@ class BeatEngine {
       return;
     }
 
-    // Start built-in procedural 120 BPM trap/hip-hop beat
+    this.startSynth();
+  }
+
+  startSynth() {
     this.stopSynthTimer();
     this.nextNoteTime = this.ctx.currentTime + 0.04;
     this.timerId = setInterval(() => this.scheduleSynth(), 25);
@@ -103,21 +170,18 @@ class BeatEngine {
   }
 
   playStep(step, time) {
-    const ctx = this.ctx;
-    // Catchy 16-step hip-hop / trap groove
     const kickSteps = [0, 3, 6, 8, 10];
     const snareSteps = [4, 12];
     const hatSteps = [0, 2, 4, 6, 8, 10, 12, 14, 15];
-    // Pentatonic bounce synth riff (Hz)
     const riff = {
-      0: 293.66,  // D4
-      2: 349.23,  // F4
-      4: 392.00,  // G4
-      6: 440.00,  // A4
-      8: 392.00,  // G4
-      10: 349.23, // F4
-      12: 523.25, // C5
-      14: 440.00, // A4
+      0: 293.66,
+      2: 349.23,
+      4: 392.00,
+      6: 440.00,
+      8: 392.00,
+      10: 349.23,
+      12: 523.25,
+      14: 440.00,
     };
 
     if (kickSteps.includes(step)) {
@@ -222,24 +286,29 @@ class BeatEngine {
     this.stopMic();
     this.stopSynthTimer();
 
-    if (this.audioEl) {
-      this.audioEl.pause();
-      URL.revokeObjectURL(this.audioEl.src);
+    if (this.customFileUrl) {
+      URL.revokeObjectURL(this.customFileUrl);
+      this.customFileUrl = null;
     }
 
     const url = URL.createObjectURL(file);
-    this.audioEl = new Audio(url);
-    this.audioEl.loop = true;
-    this.audioEl.playbackRate = this.speedMultiplier;
-
-    this.analyser = this.ctx.createAnalyser();
-    this.analyser.fftSize = 256;
-    this.freqData = new Uint8Array(this.analyser.frequencyBinCount);
-
-    const src = this.ctx.createMediaElementSource(this.audioEl);
-    src.connect(this.analyser);
-    this.analyser.connect(this.ctx.destination);
-    this.fileSource = src;
+    this.customFileUrl = url;
+    if (this.audioEl) {
+      this.audioEl.pause();
+      this.audioEl.src = url;
+      this.audioEl.currentTime = 0;
+    } else {
+      this.audioEl = new Audio(url);
+      this.audioEl.loop = true;
+      this.analyser = this.ctx.createAnalyser();
+      this.analyser.fftSize = 256;
+      this.freqData = new Uint8Array(this.analyser.frequencyBinCount);
+      const src = this.ctx.createMediaElementSource(this.audioEl);
+      src.connect(this.analyser);
+      this.analyser.connect(this.ctx.destination);
+      this.fileSource = src;
+    }
+    this.audioEl.playbackRate = Math.max(0.5, Math.min(2.0, this.speedMultiplier));
     this.mode = 'file';
 
     if (this.isPlaying && this.enabled) {
@@ -250,7 +319,7 @@ class BeatEngine {
   async toggleMic() {
     if (this.mode === 'mic') {
       this.stopMic();
-      this.mode = this.audioEl ? 'file' : 'synth';
+      this.mode = this.customFileUrl ? 'file' : 'default-track';
       if (this.isPlaying && this.enabled) this.start();
       return false;
     }
@@ -280,15 +349,14 @@ class BeatEngine {
 
   // Called every animation frame to read live beat pulse
   samplePulse(dt) {
-    if ((this.mode === 'file' || this.mode === 'mic') && this.analyser && this.freqData) {
+    if ((this.mode === 'default-track' || this.mode === 'file' || this.mode === 'mic') && this.analyser && this.freqData) {
       this.analyser.getByteFrequencyData(this.freqData);
-      // Bass bins (low frequencies)
       let bassSum = 0;
       for (let i = 0; i < 12; i++) bassSum += this.freqData[i];
       const bass = bassSum / (12 * 255);
       this.energy = bass;
-      if (bass > 0.35) {
-        this.pulse = Math.max(this.pulse, Math.min(1, (bass - 0.25) * 1.6));
+      if (bass > 0.32) {
+        this.pulse = Math.max(this.pulse, Math.min(1, (bass - 0.22) * 1.6));
       }
     }
     this.pulse = Math.max(0, this.pulse - dt * 3.8);

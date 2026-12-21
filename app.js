@@ -195,6 +195,7 @@
     photoCircleSprite: null,
     photoMosaic: null,
     beat: 0,
+    mocapTime: 0,
     lastAutoSwitchBeat: 0,
     fps: 60,
   };
@@ -418,6 +419,8 @@
   function restoreDesktop() {
     state.running = false;
     state.paused = false;
+    state.mocapTime = 0;
+    beatEngine.resetDefaultTrack();
     btnPause.disabled = true;
     btnPause.textContent = I18N[state.lang].pause;
     beatEngine.pause();
@@ -461,15 +464,23 @@
       fpsTimer = 0;
       const dict = I18N[state.lang];
       const st = state.running ? (state.paused ? dict.statusPaused : dict.statusDancing) : dict.statusReady;
-      const bpmDisp = Math.round(120 * state.speed);
-      statusLine.textContent = `${st} · ${state.count} 圖標 · ${bpmDisp} BPM · ${state.fps} fps`;
+      const bpmDisp = Math.round(107 * state.speed);
+      const tag = state.mode === 'basketball' ? '原版動捕' : `${bpmDisp} BPM`;
+      statusLine.textContent = `${st} · ${state.count} 圖標 · ${tag} · ${state.fps} fps`;
     }
 
     const pulse = beatEngine.samplePulse(dt);
     if (state.running && !state.paused) {
-      // Advance beat at 120 BPM * speed
-      const bps = (120 / 60) * state.speed;
+      // Advance beat at 107 BPM * speed (original 只因你太美 tempo)
+      const bps = (107 / 60) * state.speed;
       state.beat += dt * bps;
+      // Lock motion capture directly to the default audio track for zero drift
+      const audioTime = beatEngine.mode === 'default-track' ? beatEngine.getPlaybackTime() : null;
+      if (audioTime !== null && state.mode === 'basketball') {
+        state.mocapTime = audioTime;
+      } else {
+        state.mocapTime += dt * state.speed;
+      }
 
       // Auto-switch dance mode every 16 beats
       if (state.autoSwitch && state.beat - state.lastAutoSwitchBeat >= 16) {
@@ -505,7 +516,8 @@
         items.length,
         centerX,
         centerY,
-        dancerScale
+        dancerScale,
+        state.mocapTime
       );
       headInfo = pose.head;
 
