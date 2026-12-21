@@ -1,6 +1,10 @@
 // audio.js — Built-in 雞你太美 (jinitaimei.mp3) synced track + Custom Audio + Mic Beat Sync + Fallback Synth
 
-const DEFAULT_TRACK_URL = 'jinitaimei.mp3?v=20261221v3';
+const TRACK_URLS = {
+  cxk: 'jinitaimei.mp3?v=20261221v4',
+  kemusan: 'kemusan.mp3?v=20261221v4',
+};
+const DEFAULT_TRACK_URL = TRACK_URLS.cxk;
 
 class BeatEngine {
   constructor() {
@@ -23,6 +27,7 @@ class BeatEngine {
     this.micStream = null;
     this.fileSource = null;
     this.defaultTrackLoaded = false;
+    this.currentTrackKey = 'cxk';
     this.customFileUrl = null;
 
     // Real-time beat pulse (0..1)
@@ -45,7 +50,7 @@ class BeatEngine {
     this.defaultTrackLoaded = true;
     this.ensureContext();
 
-    this.audioEl = new Audio(DEFAULT_TRACK_URL);
+    this.audioEl = new Audio(TRACK_URLS[this.currentTrackKey] || DEFAULT_TRACK_URL);
     this.audioEl.preload = 'auto';
     this.audioEl.loop = true;
     this.audioEl.crossOrigin = 'anonymous';
@@ -106,6 +111,23 @@ class BeatEngine {
   resetDefaultTrack() {
     if (this.mode === 'default-track' && this.audioEl) {
       this.audioEl.currentTime = 0;
+    }
+  }
+
+  setTrackForMode(danceMode) {
+    const nextKey = danceMode === 'kemusan' ? 'kemusan' : 'cxk';
+    if (nextKey === this.currentTrackKey) return;
+    this.currentTrackKey = nextKey;
+    if (this.mode !== 'default-track') return;
+    if (!this.defaultTrackLoaded || !this.audioEl) return;
+
+    const wasPlaying = this.isPlaying && this.enabled && !this.audioEl.paused;
+    this.audioEl.pause();
+    this.audioEl.src = TRACK_URLS[nextKey];
+    this.audioEl.currentTime = 0;
+    this.audioEl.playbackRate = Math.max(0.5, Math.min(2.0, this.speedMultiplier));
+    if (wasPlaying || (this.isPlaying && this.enabled)) {
+      this.audioEl.play().catch(() => {});
     }
   }
 

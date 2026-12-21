@@ -13,8 +13,8 @@
 
   // Sample real 25fps MediaPipe Pose motion capture from window.CXK_REAL_MOCAP
   // Frame layout: [hd.x, hd.y, nk.x, nk.y, pv.x, pv.y, ls, le, lw, rs, re, rw, lk, la, rk, ra, b.x, b.y, b.vis]
-  function sampleRealMocap(timeSec, amp, beatPulse) {
-    const mc = window.CXK_REAL_MOCAP;
+  function sampleRealMocap(timeSec, amp, beatPulse, dataset) {
+    const mc = dataset || window.CXK_REAL_MOCAP;
     if (!mc || !mc.frames || mc.frames.length === 0) {
       return null;
     }
@@ -87,6 +87,11 @@
       }
     }
     if (mode === 'kemusan') {
+      const realKm3 = sampleRealMocap(mocapTimeSec, amp, beatPulse, window.KM3_REAL_MOCAP);
+      if (realKm3) {
+        realKm3.ball.vis = 0;
+        return realKm3;
+      }
       const sway = Math.sin(beat * Math.PI) * 0.24 * A;
       const bounce = Math.abs(Math.sin(beat * TAU)) * 0.07 * A + pulse;
       const wave = Math.sin(beat * TAU) * 0.22 * A;

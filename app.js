@@ -400,6 +400,7 @@
     state.paused = false;
     btnPause.disabled = false;
     btnPause.textContent = I18N[state.lang].pause;
+    beatEngine.setTrackForMode(state.mode);
     beatEngine.start();
     updateMiniBar();
   }
@@ -465,7 +466,7 @@
       const dict = I18N[state.lang];
       const st = state.running ? (state.paused ? dict.statusPaused : dict.statusDancing) : dict.statusReady;
       const bpmDisp = Math.round(107 * state.speed);
-      const tag = state.mode === 'basketball' ? '原版動捕' : `${bpmDisp} BPM`;
+      const tag = state.mode === 'basketball' ? '原版動捕' : (state.mode === 'kemusan' ? '科目三動捕' : `${bpmDisp} BPM`);
       statusLine.textContent = `${st} · ${state.count} 圖標 · ${tag} · ${state.fps} fps`;
     }
 
@@ -476,7 +477,7 @@
       state.beat += dt * bps;
       // Lock motion capture directly to the default audio track for zero drift
       const audioTime = beatEngine.mode === 'default-track' ? beatEngine.getPlaybackTime() : null;
-      if (audioTime !== null && state.mode === 'basketball') {
+      if (audioTime !== null && (state.mode === 'basketball' || state.mode === 'kemusan')) {
         state.mocapTime = audioTime;
       } else {
         state.mocapTime += dt * state.speed;
@@ -488,6 +489,8 @@
         const idx = (MODES.indexOf(state.mode) + 1) % MODES.length;
         state.mode = MODES[idx];
         selectMode.value = state.mode;
+        state.mocapTime = 0;
+        beatEngine.setTrackForMode(state.mode);
       }
     }
 
@@ -742,6 +745,8 @@
   selectMode.addEventListener('change', () => {
     state.mode = selectMode.value;
     state.lastAutoSwitchBeat = state.beat;
+    state.mocapTime = 0;
+    beatEngine.setTrackForMode(state.mode);
   });
   chkAutoSwitch.addEventListener('change', () => {
     state.autoSwitch = chkAutoSwitch.checked;
