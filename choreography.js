@@ -87,8 +87,15 @@
       }
     }
     if (mode === 'kemusan') {
-      const realKm3 = sampleRealMocap(mocapTimeSec, amp * 1.18, beatPulse, window.KM3_REAL_MOCAP);
+      const realKm3 = sampleRealMocap(mocapTimeSec, amp, beatPulse, window.KM3_REAL_MOCAP);
       if (realKm3) {
+        // Match CXK visual height (1.751 vs 1.218 -> 1.44x) and align feet to floor shadow
+        const kScale = 1.44;
+        const joints = ['hd', 'nk', 'pv', 'ls', 'le', 'lw', 'rs', 're', 'rw', 'lk', 'la', 'rk', 'ra'];
+        for (const k of joints) {
+          realKm3[k].x = realKm3[k].x * kScale;
+          realKm3[k].y = (realKm3[k].y - 0.014) * kScale + 0.084;
+        }
         realKm3.ball.vis = 0;
         return realKm3;
       }
