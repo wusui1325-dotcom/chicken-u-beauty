@@ -162,7 +162,101 @@
   }
 
   // Distribute `count` icons cleanly along the skeleton
+
+  // Multi-dancer formation (4 real dancers side-by-side for 朋友的酒DJ)
+  function sampleMultiDancerPoints(mc, beat, amp, beatPulse, count, cx, cy, scale, mocapTimeSec) {
+    const nDancers = mc.dancers.length;
+    const pts = [];
+    const basePer = Math.floor(count / nDancers);
+    const extra = count % nDancers;
+
+    const dScale = scale * 0.64;
+    const spacing = scale * 1.02;
+    const startX = cx - spacing * (nDancers - 1) * 0.5;
+    const toScreenFor = (dCx) => (p, z = 0) => ({
+      x: dCx + p.x * dScale,
+      y: cy + p.y * dScale,
+      z,
+      s: 0.72,
+    });
+
+    for (let d = 0; d < nDancers; d++) {
+      const dCount = basePer + (d < extra ? 1 : 0);
+      const dCx = startX + d * spacing;
+      const toScreen = toScreenFor(dCx);
+      const pose = sampleRealMocap(mocapTimeSec, amp, beatPulse, {
+        fps: mc.fps,
+        duration: mc.duration,
+        frames: mc.dancers[d],
+      });
+      if (!pose) continue;
+
+      const nHead = Math.max(2, Math.round(dCount * 0.16));
+      const nTorso = Math.max(2, Math.round(dCount * 0.16));
+      const nArm = Math.max(2, Math.round(dCount * 0.16));
+      const rem = Math.max(2, dCount - nHead - nTorso - nArm * 2);
+      const nLLeg = Math.max(1, Math.floor(rem / 2));
+      const nRLeg = Math.max(1, rem - nLLeg);
+
+      // Head
+      for (let i = 0; i < nHead; i++) {
+        const a = (i / Math.max(1, nHead)) * TAU - Math.PI / 2;
+        pts.push({
+          part: 'head',
+          ...toScreen({
+            x: pose.hd.x + Math.cos(a) * 0.11,
+            y: pose.hd.y + Math.sin(a) * 0.13,
+          }, -0.1),
+        });
+      }
+      // Torso
+      for (let i = 0; i < nTorso; i++) {
+        const t = nTorso <= 1 ? 0.5 : i / (nTorso - 1);
+        pts.push({ part: 'torso', ...toScreen(lerpPt2(pose.nk, pose.pv, t), 0.05) });
+      }
+      // Left Arm
+      for (let i = 0; i < nArm; i++) {
+        const t = nArm <= 1 ? 0.5 : i / (nArm - 1);
+        const p = t < 0.5 ? lerpPt2(pose.ls, pose.le, t * 2) : lerpPt2(pose.le, pose.lw, (t - 0.5) * 2);
+        pts.push({ part: 'lArm', ...toScreen(p, -0.05) });
+      }
+      // Right Arm
+      for (let i = 0; i < nArm; i++) {
+        const t = nArm <= 1 ? 0.5 : i / (nArm - 1);
+        const p = t < 0.5 ? lerpPt2(pose.rs, pose.re, t * 2) : lerpPt2(pose.re, pose.rw, (t - 0.5) * 2);
+        pts.push({ part: 'rArm', ...toScreen(p, -0.05) });
+      }
+      // Left Leg
+      const lHip = { x: pose.pv.x - 0.08, y: pose.pv.y + 0.03 };
+      for (let i = 0; i < nLLeg; i++) {
+        const t = nLLeg <= 1 ? 0.5 : i / (nLLeg - 1);
+        const p = t < 0.5 ? lerpPt2(lHip, pose.lk, t * 2) : lerpPt2(pose.lk, pose.la, (t - 0.5) * 2);
+        pts.push({ part: 'lLeg', ...toScreen(p, 0.02) });
+      }
+      // Right Leg
+      const rHip = { x: pose.pv.x + 0.08, y: pose.pv.y + 0.03 };
+      for (let i = 0; i < nRLeg; i++) {
+        const t = nRLeg <= 1 ? 0.5 : i / (nRLeg - 1);
+        const p = t < 0.5 ? lerpPt2(rHip, pose.rk, t * 2) : lerpPt2(pose.rk, pose.ra, (t - 0.5) * 2);
+        pts.push({ part: 'rLeg', ...toScreen(p, 0.02) });
+      }
+    }
+
+    // Pad or trim to exact count
+    while (pts.length > count) pts.pop();
+    while (pts.length < count) pts.push({ ...pts[pts.length - 1] });
+
+    return {
+      points: pts,
+      head: { x: cx, y: cy - dScale * 0.85, z: -0.15, s: 0.68 },
+      ball: { x: cx, y: cy, z: -0.2, s: 1, vis: 0, spin: 0, squash: 1 },
+    };
+  }
+
   function sampleSkeletonPoints(mode, beat, amp, beatPulse, count, cx, cy, scale, mocapTimeSec = 0) {
+    if (mode === 'pengyou' && window.PENGYOU_REAL_MOCAP && window.PENGYOU_REAL_MOCAP.dancers) {
+      return sampleMultiDancerPoints(window.PENGYOU_REAL_MOCAP, beat, amp, beatPulse, count, cx, cy, scale, mocapTimeSec);
+    }
     let pose = null;
     if (mode === 'basketball') {
       pose = sampleRealMocap(mocapTimeSec, amp, beatPulse);

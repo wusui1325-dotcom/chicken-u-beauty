@@ -24,6 +24,7 @@
       modeKemusan: '科目三',
       modeYareYare: '晚安大小姐',
       modeFriday16: '星期五晚上 (16蹲)',
+      modePengyou: '朋友的酒DJ (四人連招)',
       modeDisco: '自由蹦迪',
       autoSwitch: '自動切換',
       ballLabel: '籃球',
@@ -70,6 +71,7 @@
       modeKemusan: '科目三',
       modeYareYare: '晚安大小姐',
       modeFriday16: '星期五晚上 (16蹲)',
+      modePengyou: '朋友的酒DJ (四人连招)',
       modeDisco: '自由蹦迪',
       autoSwitch: '自动切换',
       ballLabel: '篮球',
@@ -116,6 +118,7 @@
       modeKemusan: 'Kemusan',
       modeYareYare: 'Good Night Ojosama',
       modeFriday16: 'Friday Night (16 Squats)',
+      modePengyou: "Friends' Wine DJ (4 Dancers)",
       modeDisco: 'Disco Bounce',
       autoSwitch: 'Auto Switch',
       ballLabel: 'Ball',
@@ -142,7 +145,7 @@
     },
   };
 
-  const MODES = ['basketball', 'tieshankao', 'kemusan', 'yareyare', 'friday16', 'disco'];
+  const MODES = ['basketball', 'tieshankao', 'kemusan', 'yareyare', 'friday16', 'pengyou', 'disco'];
 
   // DOM refs
   const canvas = document.getElementById('stage');
@@ -499,6 +502,7 @@
         kemusan: '科目三動捕',
         yareyare: '晚安大小姐動捕',
         friday16: '16蹲動捕',
+        pengyou: '四人連招動捕',
       };
       const tag = tagMap[state.mode] || `${bpmDisp} BPM`;
       statusLine.textContent = `${st} · ${state.count} 圖標 · ${tag} · ${state.fps} fps`;
@@ -511,7 +515,7 @@
       state.beat += dt * bps;
       // Lock motion capture directly to the default audio track for zero drift
       const audioTime = beatEngine.mode === 'default-track' ? beatEngine.getPlaybackTime() : null;
-      if (audioTime !== null && (state.mode === 'basketball' || state.mode === 'kemusan' || state.mode === 'yareyare' || state.mode === 'friday16')) {
+      if (audioTime !== null && (state.mode === 'basketball' || state.mode === 'kemusan' || state.mode === 'yareyare' || state.mode === 'friday16' || state.mode === 'pengyou')) {
         state.mocapTime = audioTime;
       } else {
         state.mocapTime += dt * state.speed;
@@ -884,6 +888,7 @@
       kemusan: window.KM3_REAL_MOCAP && window.KM3_REAL_MOCAP.duration,
       yareyare: window.YARE_REAL_MOCAP && window.YARE_REAL_MOCAP.duration,
       friday16: window.FRI_REAL_MOCAP && window.FRI_REAL_MOCAP.duration,
+      pengyou: window.PENGYOU_REAL_MOCAP && window.PENGYOU_REAL_MOCAP.duration,
       disco: 16.0,
     };
     const raw = map[state.mode] || 20.0;
