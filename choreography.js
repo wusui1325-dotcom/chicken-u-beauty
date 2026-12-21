@@ -167,17 +167,18 @@
   function sampleMultiDancerPoints(mc, beat, amp, beatPulse, count, cx, cy, scale, mocapTimeSec) {
     const nDancers = mc.dancers.length;
     const pts = [];
+    // `count` is total items (when mode === 'pengyou', app.js provides 4 * state.count!)
     const basePer = Math.floor(count / nDancers);
     const extra = count % nDancers;
 
-    const dScale = scale * 0.64;
-    const spacing = scale * 1.02;
+    const dScale = scale * 0.66;
+    const spacing = scale * 1.04;
     const startX = cx - spacing * (nDancers - 1) * 0.5;
     const toScreenFor = (dCx) => (p, z = 0) => ({
       x: dCx + p.x * dScale,
       y: cy + p.y * dScale,
       z,
-      s: 0.72,
+      s: 0.64,
     });
 
     for (let d = 0; d < nDancers; d++) {

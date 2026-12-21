@@ -311,7 +311,7 @@
       const startY = (H - 44 - boardH) / 2 + cellH / 2;
 
       for (let i = 0; i < items.length; i++) {
-        const tile = state.photoMosaic.tiles[i];
+        const tile = state.photoMosaic.tiles[i % state.photoMosaic.tiles.length];
         items[i].homeX = startX + tile.col * cellW;
         items[i].homeY = startY + tile.row * cellH;
         items[i].mosaicSize = Math.min(cellW, cellH);
@@ -334,6 +334,10 @@
     }
   }
 
+  function getEffectiveItemCount() {
+    return state.mode === 'pengyou' ? state.count * 4 : state.count;
+  }
+
   function rebuildItems() {
     const prev = items;
     items = [];
@@ -341,7 +345,8 @@
       state.photoMosaic = IconEngine.createPhotoMosaicTiles(state.photoImg, state.count, 96);
     }
 
-    for (let i = 0; i < state.count; i++) {
+    const totalItems = getEffectiveItemCount();
+    for (let i = 0; i < totalItems; i++) {
       const def = defaultSprites[i % defaultSprites.length];
       const existing = prev[i];
       items.push({
@@ -505,7 +510,8 @@
         pengyou: '四人連招動捕',
       };
       const tag = tagMap[state.mode] || `${bpmDisp} BPM`;
-      statusLine.textContent = `${st} · ${state.count} 圖標 · ${tag} · ${state.fps} fps`;
+      const cntLabel = state.mode === 'pengyou' ? `4×${state.count} (${state.count * 4})` : `${state.count}`;
+      statusLine.textContent = `${st} · ${cntLabel} 圖標 · ${tag} · ${state.fps} fps`;
     }
 
     const pulse = beatEngine.samplePulse(dt);
@@ -528,6 +534,7 @@
         state.mode = MODES[idx];
         selectMode.value = state.mode;
         state.mocapTime = 0;
+        rebuildItems();
         beatEngine.setTrackForMode(state.mode);
       }
     }
@@ -634,7 +641,7 @@
 
       let sprite = it.defaultCanvas;
       if (useMosaic) {
-        sprite = state.photoMosaic.tiles[it.id].canvas;
+        sprite = state.photoMosaic.tiles[it.id % state.photoMosaic.tiles.length].canvas;
       } else if (useAllPhoto) {
         sprite = state.photoSquareSprite;
       }
@@ -784,6 +791,7 @@
     state.mode = selectMode.value;
     state.lastAutoSwitchBeat = state.beat;
     state.mocapTime = 0;
+    rebuildItems();
     beatEngine.setTrackForMode(state.mode);
   });
   chkAutoSwitch.addEventListener('change', () => {
@@ -1076,7 +1084,7 @@
         for (let i = 0; i < drawList.length; i++) {
           const it = drawList[i];
           let sprite = it.defaultCanvas;
-          if (useMosaic) sprite = state.photoMosaic.tiles[it.id].canvas;
+          if (useMosaic) sprite = state.photoMosaic.tiles[it.id % state.photoMosaic.tiles.length].canvas;
           else if (useAllPhoto) sprite = state.photoSquareSprite;
           const ds = baseIconSize * it.s * (1 + pulse * 0.06);
           ectx.drawImage(sprite, it.x - ds / 2, it.y - ds / 2, ds, ds);
