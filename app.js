@@ -1196,6 +1196,9 @@
   window.addEventListener('resize', resize);
   rebuildItems();
   resize();
+  if (IconEngine.loadWin11Wallpaper) {
+    IconEngine.loadWin11Wallpaper(() => rebuildWallpaper());
+  }
   applyI18n();
   requestAnimationFrame(tick);
 })();

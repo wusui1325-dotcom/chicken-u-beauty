@@ -424,7 +424,43 @@ function createPhotoMosaicTiles(img, count, tileSize = 96) {
 }
 
 // Draw scenic mountain + pine forest + calm lake wallpaper (inspired by the video)
+
+let win11WallpaperImg = null;
+let win11WallpaperReady = false;
+function loadWin11Wallpaper(onLoad) {
+  if (win11WallpaperImg) {
+    if (win11WallpaperReady && onLoad) onLoad();
+    return;
+  }
+  win11WallpaperImg = new Image();
+  win11WallpaperImg.crossOrigin = 'anonymous';
+  win11WallpaperImg.onload = () => {
+    win11WallpaperReady = true;
+    if (onLoad) onLoad();
+  };
+  win11WallpaperImg.src = 'win11_bg.jpg?v=20261221v9';
+}
+
 function drawDefaultWallpaper(ctx, width, height) {
+  if (win11WallpaperReady && win11WallpaperImg) {
+    const iw = win11WallpaperImg.naturalWidth || win11WallpaperImg.width;
+    const ih = win11WallpaperImg.naturalHeight || win11WallpaperImg.height;
+    const sc = Math.max(width / iw, height / ih);
+    const dw = iw * sc;
+    const dh = ih * sc;
+    ctx.drawImage(win11WallpaperImg, (width - dw) / 2, (height - dh) / 2, dw, dh);
+    return;
+  }
+  const sky = ctx.createRadialGradient(width * 0.5, height * 0.45, width * 0.05, width * 0.5, height * 0.5, Math.max(width, height) * 0.72);
+  sky.addColorStop(0, '#dbeafe');
+  sky.addColorStop(0.55, '#c7dffc');
+  sky.addColorStop(1, '#bdd6f5');
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, width, height);
+  return;
+}
+
+function _oldScenicWallpaperUnused(ctx, width, height) {
   // Sky gradient
   const sky = ctx.createLinearGradient(0, 0, 0, height * 0.62);
   sky.addColorStop(0, '#c8dce8');
@@ -502,4 +538,5 @@ window.IconEngine = {
   createPhotoIconSprite,
   createPhotoMosaicTiles,
   drawDefaultWallpaper,
+  loadWin11Wallpaper,
 };
