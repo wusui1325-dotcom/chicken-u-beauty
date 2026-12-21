@@ -140,6 +140,13 @@
         return realFri;
       }
     }
+    if (mode === 'dechi') {
+      const realDechi = sampleRealMocap(mocapTimeSec, amp, beatPulse, window.DECHI_REAL_MOCAP);
+      if (realDechi) {
+        realDechi.ball.vis = 0;
+        return realDechi;
+      }
+    }
     // Disco / Party Bounce
     const bounce = Math.abs(Math.sin(beat * Math.PI)) * 0.16 * A + pulse;
     const sway = Math.sin(beat * Math.PI * 0.5) * 0.18 * A;

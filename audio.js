@@ -1,11 +1,12 @@
 // audio.js — Built-in 雞你太美 (jinitaimei.mp3) synced track + Custom Audio + Mic Beat Sync + Fallback Synth
 
 const TRACK_URLS = {
-  cxk: 'jinitaimei.mp3?v=20261221v10',
-  kemusan: 'kemusan.mp3?v=20261221v10',
-  yareyare: 'yareyare.mp3?v=20261221v10',
-  friday16: 'friday16.mp3?v=20261221v10',
-  pengyou: 'pengyou.mp3?v=20261221v10',
+  cxk: 'jinitaimei.mp3?v=20261221v13',
+  kemusan: 'kemusan.mp3?v=20261221v13',
+  yareyare: 'yareyare.mp3?v=20261221v13',
+  friday16: 'friday16.mp3?v=20261221v13',
+  pengyou: 'pengyou.mp3?v=20261221v13',
+  dechi: 'dechi.mp3?v=20261221v13',
 };
 const DEFAULT_TRACK_URL = TRACK_URLS.cxk;
 
@@ -132,7 +133,7 @@ class BeatEngine {
   }
 
   setTrackForMode(danceMode) {
-    const nextKey = (danceMode === 'kemusan' || danceMode === 'yareyare' || danceMode === 'friday16' || danceMode === 'pengyou')
+    const nextKey = (danceMode === 'kemusan' || danceMode === 'yareyare' || danceMode === 'friday16' || danceMode === 'pengyou' || danceMode === 'dechi')
       ? danceMode
       : 'cxk';
     if (nextKey === this.currentTrackKey) return;
