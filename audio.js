@@ -76,6 +76,10 @@ class BeatEngine {
       boost.connect(limiter);
       limiter.connect(this.analyser);
       this.analyser.connect(this.ctx.destination);
+      if (!this.mediaDest) {
+        this.mediaDest = this.ctx.createMediaStreamDestination();
+      }
+      this.analyser.connect(this.mediaDest);
       this.fileSource = src;
     } catch {
       // Fallback safely if media source already connected
@@ -384,6 +388,17 @@ class BeatEngine {
   }
 
   // Called every animation frame to read live beat pulse
+
+  getAudioStreamTrack() {
+    if (this.mode === 'default-track' || this.mode === 'file') {
+      if (this.mediaDest && this.mediaDest.stream) {
+        const tracks = this.mediaDest.stream.getAudioTracks();
+        if (tracks.length > 0) return tracks[0];
+      }
+    }
+    return null;
+  }
+
   samplePulse(dt) {
     if ((this.mode === 'default-track' || this.mode === 'file' || this.mode === 'mic') && this.analyser && this.freqData) {
       this.analyser.getByteFrequencyData(this.freqData);

@@ -40,6 +40,8 @@
       iconLabels: '圖標名稱',
       recordVideo: '錄製視頻',
       stopRecord: '停止並下載',
+      export169: '匯出 16:9',
+      stopExport169: '停止匯出',
       langLabel: '語言',
       hotkeyTip: 'Esc: 立即恢復桌面 · Space: 開始/暫停 · H: 隱藏面板',
       statusReady: '就緒',
@@ -84,6 +86,8 @@
       iconLabels: '图标名称',
       recordVideo: '录制视频',
       stopRecord: '停止并下载',
+      export169: '导出 16:9',
+      stopExport169: '停止导出',
       langLabel: '语言',
       hotkeyTip: 'Esc: 立即恢复桌面 · Space: 开始/暂停 · H: 隐藏面板',
       statusReady: '就绪',
@@ -128,6 +132,8 @@
       iconLabels: 'Labels',
       recordVideo: 'Record Video',
       stopRecord: 'Stop & Save',
+      export169: 'Export 16:9',
+      stopExport169: 'Stop Export',
       langLabel: 'Lang',
       hotkeyTip: 'Esc: Restore · Space: Play/Pause · H: Toggle Panel',
       statusReady: 'Ready',
@@ -179,6 +185,7 @@
   const chkLabels = document.getElementById('chk-labels');
 
   const btnRecord = document.getElementById('btn-record');
+  const btnExport169 = document.getElementById('btn-export-169');
   const selectLang = document.getElementById('select-lang');
   const statusLine = document.getElementById('status-line');
   const tbClock = document.getElementById('tb-clock');
@@ -861,6 +868,273 @@
     btnRecord.classList.add('recording');
     btnRecord.innerHTML = `⏹ <span>${dict.stopRecord}</span>`;
   });
+
+
+  // One-click Fullscreen No-Panel 16:9 (1280x720) Video Export following current panel params
+  let exportRecorder = null;
+  let exportChunks = [];
+  let exportRaf = null;
+  let exportTimer = null;
+  let exportActive = false;
+
+  function getCurrentExportDurationSec() {
+    const map = {
+      basketball: window.CXK_REAL_MOCAP && window.CXK_REAL_MOCAP.duration,
+      tieshankao: 13.0,
+      kemusan: window.KM3_REAL_MOCAP && window.KM3_REAL_MOCAP.duration,
+      yareyare: window.YARE_REAL_MOCAP && window.YARE_REAL_MOCAP.duration,
+      friday16: window.FRI_REAL_MOCAP && window.FRI_REAL_MOCAP.duration,
+      disco: 16.0,
+    };
+    const raw = map[state.mode] || 20.0;
+    return Math.max(4, raw / Math.max(0.4, state.speed));
+  }
+
+  function stopExport169() {
+    if (exportRecorder && exportRecorder.state === 'recording') {
+      exportRecorder.stop();
+    }
+  }
+
+  if (btnExport169) {
+    btnExport169.addEventListener('click', () => {
+      const dict = I18N[state.lang];
+      if (exportActive) {
+        stopExport169();
+        return;
+      }
+
+      const EW = 1280;
+      const EH = 720;
+      const expCanvas = document.createElement('canvas');
+      expCanvas.width = EW;
+      expCanvas.height = EH;
+      const ectx = expCanvas.getContext('2d');
+
+      if (!expCanvas.captureStream) {
+        alert('目前瀏覽器不支援畫布匯出功能。');
+        return;
+      }
+
+      // Build clean 16:9 wallpaper matching current photoRole
+      const expBg = document.createElement('canvas');
+      expBg.width = EW;
+      expBg.height = EH;
+      const bctx = expBg.getContext('2d');
+      if (state.photoImg && state.photoRole === 'wallpaper') {
+        const iw = state.photoImg.naturalWidth || state.photoImg.width;
+        const ih = state.photoImg.naturalHeight || state.photoImg.height;
+        const sc = Math.max(EW / iw, EH / ih);
+        const dw = iw * sc;
+        const dh = ih * sc;
+        bctx.drawImage(state.photoImg, (EW - dw) / 2, (EH - dh) / 2, dw, dh);
+        bctx.fillStyle = 'rgba(0,0,0,0.14)';
+        bctx.fillRect(0, 0, EW, EH);
+      } else {
+        IconEngine.drawDefaultWallpaper(bctx, EW, EH);
+      }
+
+      // Restart current dance from 0 for a clean full-length 16:9 video
+      state.mocapTime = 0;
+      state.beat = 0;
+      beatEngine.setTrackForMode(state.mode);
+      beatEngine.resetDefaultTrack();
+      if (!state.running) startDance();
+      else if (state.paused) togglePause();
+
+      // Snapshot spring state in 1280x720 coords
+      const expItems = items.map((it) => ({
+        id: it.id,
+        name: it.name,
+        funnyName: it.funnyName,
+        defaultCanvas: it.defaultCanvas,
+        x: EW * 0.5,
+        y: EH * 0.5,
+        vx: 0,
+        vy: 0,
+        tx: EW * 0.5,
+        ty: EH * 0.5,
+        z: 0,
+        s: 1,
+        part: it.part,
+      }));
+      const expBall = { x: EW * 0.5, y: EH * 0.5, rot: 0, squash: 1, s: 1, vis: 1 };
+
+      // Combine 16:9 video stream + live synced audio track
+      const vStream = expCanvas.captureStream(30);
+      const tracks = [...vStream.getVideoTracks()];
+      const aTrack = beatEngine.getAudioStreamTrack ? beatEngine.getAudioStreamTrack() : null;
+      if (aTrack) tracks.push(aTrack);
+      const combined = new MediaStream(tracks);
+
+      const mimeCandidates = [
+        'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
+        'video/mp4',
+        'video/webm;codecs=vp9,opus',
+        'video/webm;codecs=vp8,opus',
+        'video/webm',
+      ];
+      const mime = mimeCandidates.find((m) => MediaRecorder.isTypeSupported(m)) || 'video/webm';
+      const ext = mime.startsWith('video/mp4') ? 'mp4' : 'webm';
+
+      exportChunks = [];
+      exportActive = true;
+      const targetDur = getCurrentExportDurationSec();
+      const startWall = performance.now();
+      let lastWall = startWall;
+
+      exportRecorder = new MediaRecorder(combined, {
+        mimeType: mime,
+        videoBitsPerSecond: 4_000_000,
+      });
+      exportRecorder.ondataavailable = (e) => {
+        if (e.data && e.data.size > 0) exportChunks.push(e.data);
+      };
+      exportRecorder.onstop = () => {
+        exportActive = false;
+        if (exportRaf) cancelAnimationFrame(exportRaf);
+        if (exportTimer) clearInterval(exportTimer);
+        exportRaf = null;
+        exportTimer = null;
+        const blob = new Blob(exportChunks, { type: mime });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `chicken-u-beauty-${state.mode}-16x9-${Date.now()}.${ext}`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
+        btnExport169.classList.remove('recording');
+        btnExport169.innerHTML = `🎬 <span>${dict.export169}</span>`;
+      };
+
+      const renderExportFrame = (now) => {
+        if (!exportActive) return;
+        const dt = Math.min(0.05, Math.max(0.001, (now - lastWall) / 1000));
+        lastWall = now;
+        const elapsed = (now - startWall) / 1000;
+
+        // Draw clean fullscreen 16:9 background (no panel, no mini-bar, no taskbar!)
+        ectx.drawImage(expBg, 0, 0, EW, EH);
+        const pulse = beatEngine.pulse || 0;
+        if (pulse > 0.05) {
+          ectx.fillStyle = `rgba(255, 255, 255, ${pulse * 0.05})`;
+          ectx.fillRect(0, 0, EW, EH);
+        }
+
+        const dancerScale = Math.min(EW * 0.25, EH * 0.38);
+        const cx = EW * 0.5;
+        const cy = EH * 0.54;
+        const pose = Choreography.sampleSkeletonPoints(
+          state.mode,
+          state.beat,
+          state.amp,
+          pulse,
+          expItems.length,
+          cx,
+          cy,
+          dancerScale,
+          state.mocapTime
+        );
+
+        const springK = 260;
+        const damping = 21;
+        for (let i = 0; i < expItems.length; i++) {
+          const it = expItems[i];
+          const pt = pose.points[i];
+          it.tx = pt.x;
+          it.ty = pt.y;
+          it.z = pt.z;
+          it.s = pt.s;
+          const ax = (it.tx - it.x) * springK;
+          const ay = (it.ty - it.y) * springK;
+          it.vx = (it.vx + ax * dt) * Math.exp(-damping * dt);
+          it.vy = (it.vy + ay * dt) * Math.exp(-damping * dt);
+          it.x += it.vx * dt;
+          it.y += it.vy * dt;
+        }
+
+        // Floor shadow
+        const floorY = cy + dancerScale * 1.08;
+        const grad = ectx.createRadialGradient(cx, floorY, 8, cx, floorY, dancerScale * 0.72);
+        grad.addColorStop(0, 'rgba(15, 23, 42, 0.34)');
+        grad.addColorStop(1, 'rgba(15, 23, 42, 0)');
+        ectx.fillStyle = grad;
+        ectx.beginPath();
+        ectx.ellipse(cx, floorY, dancerScale * 0.7, dancerScale * 0.12, 0, 0, Math.PI * 2);
+        ectx.fill();
+
+        const drawList = expItems.slice().sort((a, b) => b.z - a.z);
+        const baseIconSize = Math.max(34, Math.min(58, dancerScale * 0.22));
+        const useMosaic = state.photoImg && state.photoRole === 'mosaic' && state.photoMosaic;
+        const useAllPhoto = state.photoImg && state.photoRole === 'all-icons';
+
+        for (let i = 0; i < drawList.length; i++) {
+          const it = drawList[i];
+          let sprite = it.defaultCanvas;
+          if (useMosaic) sprite = state.photoMosaic.tiles[it.id].canvas;
+          else if (useAllPhoto) sprite = state.photoSquareSprite;
+          const ds = baseIconSize * it.s * (1 + pulse * 0.06);
+          ectx.drawImage(sprite, it.x - ds / 2, it.y - ds / 2, ds, ds);
+
+          if (state.showLabels) {
+            const label = useAllPhoto ? it.funnyName : it.name;
+            ectx.save();
+            ectx.font = `600 ${Math.max(11, Math.round(ds * 0.23))}px "Segoe UI", "Microsoft JhengHei", sans-serif`;
+            ectx.textAlign = 'center';
+            ectx.textBaseline = 'top';
+            ectx.shadowColor = 'rgba(0, 0, 0, 0.85)';
+            ectx.shadowBlur = 4;
+            ectx.shadowOffsetY = 1;
+            ectx.fillStyle = '#ffffff';
+            ectx.fillText(label, it.x, it.y + ds * 0.52);
+            ectx.restore();
+          }
+        }
+
+        if (state.photoImg && state.photoRole === 'head-ball' && pose.head) {
+          const hs = dancerScale * 0.46 * pose.head.s * (1 + pulse * 0.08);
+          ectx.drawImage(state.photoCircleSprite, pose.head.x - hs / 2, pose.head.y - hs / 2, hs, hs);
+        }
+
+        expBall.x += (pose.ball.x - expBall.x) * Math.min(1, dt * 26);
+        expBall.y += (pose.ball.y - expBall.y) * Math.min(1, dt * 26);
+        expBall.rot = pose.ball.spin;
+        expBall.squash = pose.ball.squash;
+        expBall.s = pose.ball.s;
+        expBall.vis = pose.ball.vis !== undefined ? pose.ball.vis : 1;
+
+        if (expBall.vis > 0.04) {
+          let bSprite = ballSprites[state.ballStyle] || ballSprites.wechat;
+          if ((state.ballStyle === 'photo' || state.photoRole === 'ball-only' || state.photoRole === 'head-ball') && state.photoCircleSprite) {
+            bSprite = state.photoCircleSprite;
+          }
+          const bs = baseIconSize * 1.28 * expBall.s * (1 + pulse * 0.1);
+          ectx.save();
+          ectx.globalAlpha = Math.max(0, Math.min(1, expBall.vis));
+          ectx.translate(expBall.x, expBall.y);
+          ectx.scale(expBall.squash, 1 / expBall.squash);
+          ectx.rotate(expBall.rot);
+          ectx.drawImage(bSprite, -bs / 2, -bs / 2, bs, bs);
+          ectx.restore();
+        }
+
+        if (elapsed >= targetDur) {
+          stopExport169();
+          return;
+        }
+        exportRaf = requestAnimationFrame(renderExportFrame);
+      };
+
+      exportRecorder.start();
+      btnExport169.classList.add('recording');
+      btnExport169.innerHTML = `⏹ <span>${dict.stopExport169} (0s)</span>`;
+      exportTimer = setInterval(() => {
+        const s = Math.floor((performance.now() - startWall) / 1000);
+        btnExport169.innerHTML = `⏹ <span>${dict.stopExport169} (${s}/${Math.round(targetDur)}s)</span>`;
+      }, 500);
+      exportRaf = requestAnimationFrame(renderExportFrame);
+    });
+  }
 
   // Draggable DesktopDance Panel
   let dragging = false;
