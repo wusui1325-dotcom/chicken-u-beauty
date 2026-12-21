@@ -141,7 +141,7 @@
       }
     }
     if (mode === 'dechi') {
-      const realDechi = sampleRealMocap(mocapTimeSec, amp, beatPulse, window.DECHI_REAL_MOCAP);
+      const realDechi = sampleRealMocap(mocapTimeSec, amp * 1.12, beatPulse, window.DECHI_REAL_MOCAP);
       if (realDechi) {
         realDechi.ball.vis = 0;
         return realDechi;
